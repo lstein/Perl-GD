@@ -483,6 +483,40 @@ typedef struct {
 START_MY_CXT
 #endif
 
+#if GD_VERSION >= 20100
+#include "gd_errors.h"
+#ifndef SVfARG
+#  define SVfARG(p) ((void*)(p))   /* added with perl 5.10.1 */
+#endif
+
+/* Route libgd error and warning messages through perl's warn(), instead of
+   libgd printing them to stderr. GH #22.
+   So they can be caught with $SIG{__WARN__} and carry the perl location. */
+static void
+gd_perl_error(int priority, const char *format, va_list args)
+{
+  dTHX;
+  SV *msg;
+  STRLEN len;
+  const char *s;
+  va_list ap;
+
+  if (priority > GD_WARNING)
+    return;
+  msg = sv_2mortal(newSVpvs(""));
+  sv_catpv(msg, priority == GD_ERROR ? "GD Error: " : "GD Warning: ");
+  va_copy(ap, args);
+  sv_vcatpvf(msg, format, &ap);
+  va_end(ap);
+  /* strip the trailing newline, so warn appends the perl location */
+  s = SvPV(msg, len);
+  while (len && s[len-1] == '\n')
+    len--;
+  SvCUR_set(msg, len);
+  Perl_warn(aTHX_ "%" SVf, SVfARG(msg));
+}
+#endif
+
 MODULE = GD		PACKAGE = GD
 
 INCLUDE: const-xs.inc
@@ -515,6 +549,9 @@ BOOT:
    MY_CXT_INIT;
 #endif
    truecolor_default = 0;
+#if GD_VERSION >= 20100
+   gdSetErrorMethod(gd_perl_error);
+#endif
 }
 
 MODULE = GD		PACKAGE = GD::Image	PREFIX=gd

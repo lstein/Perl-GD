@@ -1,3 +1,9 @@
+2.92    * Makefile.PL: probe all enabled image decoders at configure time
+          in a child process and disable formats whose decoder crashes,
+          e.g. libheif 1.17 on Ubuntu 24.04 (GH #71).
+        * Route libgd error and warning messages through perl's warn()
+          via gdSetErrorMethod, instead of libgd printing to stderr.
+          They can now be caught with $SIG{__WARN__} (GH #22).
 2.91    * t/affine.t: compare affineInvert(scale(2,3))'s result with an
           epsilon (1e-6) instead of exact is_deeply, since -Duselongdouble
           perls compute the division in extended precision, giving a
