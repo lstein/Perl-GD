@@ -30,7 +30,7 @@ package GD::Polyline;
 #
 
 use vars qw($VERSION @ISA);
-$VERSION = "0.2";
+$VERSION = "2.92";
 @ISA = qw(GD::Polygon);
 
 
@@ -87,7 +87,7 @@ sub segLength {
     }
 
     return @segLengths if wantarray;
-    
+
     my $sum;
     map {$sum += $_} @segLengths;
     return $sum;
@@ -130,7 +130,7 @@ sub vertexAngle {
     }
 
     $vertexAngle[0] = undef if defined $vertexAngle[0] and $self->isa("GD::Polyline");
-    
+
     return @vertexAngle if wantarray;
 
 }

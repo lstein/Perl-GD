@@ -13,7 +13,7 @@ Does absolutely nothing with GD, but works nicely with GD::SVG.
 use strict;
 
 our $AUTOLOAD;
-our $VERSION = 1.00;
+our $VERSION = 2.92;
 
 sub AUTOLOAD {
     my ($pack,$func_name) = $AUTOLOAD =~ /(.+)::([^:]+)$/;

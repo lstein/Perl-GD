@@ -4,7 +4,7 @@ use strict;
 use Carp 'carp';
 use GD;
 use vars '$VERSION';
-$VERSION = '2.91';
+$VERSION = '2.92';
 
 # old documentation error
 *GD::Polygon::delete = \&deletePt;

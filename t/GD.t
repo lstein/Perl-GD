@@ -1,5 +1,14 @@
 #!/usr/bin/perl
 
+# ASan/LSan: the stringFT tests report a direct leak in FT_Glyph_To_Bitmap
+# (ft_smooth_render) with FreeType 2.14.x, e.g. Ubuntu 2.14.2+dfsg-1ubuntu0.2.
+# This is a FreeType bug, not GD or libgd: since freetype 85c8efe0 the
+# rendered bitmap of the temporary slot is copied but never freed. It is fixed
+# upstream in freetype e7d2cc64 "FT_Glyph_To_Bitmap: Fix memory leak".
+# Reproducible in plain C with gdImageStringFT. To silence it under ASan:
+#   echo leak:FT_Glyph_To_Bitmap > lsan.supp
+#   LSAN_OPTIONS=suppressions=lsan.supp make test
+
 use strict;
 use warnings;
 
