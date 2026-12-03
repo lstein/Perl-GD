@@ -381,6 +381,78 @@ if (!$AUTOCONFIG) {
   print "External LIBS:              ", join(' ',$ENV{'GD_LIBS'},@LIBPATH,@LIBS),"\n";
 }
 
+# Probe all image decoders, which may crash in broken system libs (GH #71:
+# libheif 1.17 segfaults in gdImageCreateFromHeif on Ubuntu 24.04).
+# A segfault cannot be caught by eval in the test, so run each decoder in a
+# child process at configure time and disable the feature if it crashes.
+# The eval guards the probe itself: a missing compiler must not abort configure.
+if ($^O ne 'MSWin32' && $^O ne 'VMS' && !$ENV{GD_NO_PROBE}) {
+  my %probe = (GIF  => [\$GIF,      'Gif',  'tile.gif'],
+               PNG  => [\$PNG,      'Png',  'tile.png'],
+               JPEG => [\$JPEG,     'Jpeg', 'tile.jpeg'],
+               GD2  => [\$HAVE_GD2, 'Gd2',  'tile.gd2'],
+               TIFF => [\$TIFF,     'Tiff', 'tile.tiff'],
+               WEBP => [\$WEBP,     'Webp', 'tile.webp'],
+               WBMP => [\$WBMP,     'WBMP', 'tile.wbmp'],
+               BMP  => [\$BMP,      'Bmp',  'windows.bmp'],
+               XPM  => [\$XPM,      'Xpm',  'frog.xpm'],
+               HEIF => [\$HEIF,     'Heif', 'tile.heif'],
+               AVIF => [\$AVIF,     'Avif', 'tile.avif'],
+               JXL  => [\$JXL,      'Jxl',  'tile.jxl']);
+  for my $feat (sort keys %probe) {
+    my ($flag, $fn, $file) = @{$probe{$feat}};
+    next unless $$flag && -f "t/test_data/$file";
+    my $crashed = eval { probe_decoder($fn, "t/test_data/$file") };
+    if ($@) {
+      print "Skipping $feat runtime probe: $@";
+    } elsif ($crashed) {
+      warn "$feat: gdImageCreateFrom$fn crashed ($crashed), disabling $feat support\n";
+      $$flag = 0;
+      $GIFANIM = 0 if $feat eq 'GIF';
+    }
+  }
+}
+
+# Returns false if the decoder ran without crashing, the signal/exit
+# description otherwise. Dies if the probe could not be built.
+sub probe_decoder {
+  my ($fn, $file) = @_;
+  my $base = "probe_gd_$fn";
+  # gdImageCreateFromXpm takes a filename, all others a FILE*
+  my $call = $fn eq 'Xpm'
+    ? "im = gdImageCreateFromXpm((char *)\"$file\");"
+    : "FILE *f = fopen(\"$file\", \"rb\");\n  if (!f) return 0;\n"
+    . "  im = gdImageCreateFrom$fn(f);\n  fclose(f);";
+  open my $fh, '>', "$base.c" or die "Cannot write $base.c: $!\n";
+  print $fh <<"EOC";
+#include <stdio.h>
+#include <gd.h>
+int main(void) {
+  gdImagePtr im;
+  $call
+  if (im) gdImageDestroy(im);
+  return 0;
+}
+EOC
+  close $fh;
+  my $rpath = join ' ', map { (my $d = $_) =~ s/^-L//; "-Wl,-rpath,$d" }
+              grep { /^-L/ } @LIBPATH;
+  $rpath = '' unless $^O eq 'linux';
+  my $cmd = join ' ', $Config{cc}, $Config{ccflags}, ($ENV{GD_INC}||''), @INC,
+    "-o $base $base.c", ($ENV{GD_LIBS}||''), @LIBPATH, $rpath, @LIBS,
+    '>/dev/null 2>&1';
+  my $rc = system($cmd);
+  unlink "$base.c";
+  die "cannot compile gdImageCreateFrom$fn probe\n" if $rc or !-x $base;
+  # run without a shell, so the signal is reported in $? and not as exit 139
+  open my $oldout, '>&', \*STDOUT; open my $olderr, '>&', \*STDERR;
+  open STDOUT, '>', '/dev/null'; open STDERR, '>', '/dev/null';
+  $rc = system("./$base");
+  open STDOUT, '>&', $oldout; open STDERR, '>&', $olderr;
+  unlink $base;
+  return $rc & 127 ? "signal " . ($rc & 127) : 0;
+}
+
 my $CAPI = defined $ExtUtils::MakeMaker::CAPI_support;
 my $DEFINES = '';
 $DEFINES    .= ' -DHAVE_WBMP'    if $WBMP; # since 1.8.0
